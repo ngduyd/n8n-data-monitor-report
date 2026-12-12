@@ -19,7 +19,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst body=$json.body ?? $json;\nconst items = Array.isArray(body.items) ? body.items : [];\nreturn [{json:{source: body.source || 'unknown', items, received_at:new Date().toISOString()}}];\n"
+        "jsCode": "\nconst body=$json.body ?? $json;\nconst items = Array.isArray(body.items) ? body.items : [];\nreturn [{json:{source: body.source || 'unknown', items, received_at:new Date().toISOString(), trace:[{gate:'webhook',ok:true,note:`received ${items.length} items`}]} }];\n"
       },
       "id": "2",
       "name": "Normalize Input",
@@ -32,7 +32,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst store=$getWorkflowStaticData('global');\nstore.seen = store.seen || {};\nconst out=[];\nconst newItems=[];\nfor (const item of $json.items) {\n  const key = String(item.id || item.url || item.title);\n  const normalized = {key, title:item.title||'', price:item.price??null, url:item.url||'', updated_at:item.updated_at||'', source:$json.source};\n  if (!store.seen[key]) { store.seen[key]=true; newItems.push(normalized); }\n  out.push(normalized);\n}\nreturn [{json:{source:$json.source, total:out.length, new_count:newItems.length, new_items:newItems, summary:`${newItems.length} new / ${out.length} total`}}];\n"
+        "jsCode": "\nconst store=$getWorkflowStaticData('global');\nstore.seen = store.seen || {};\nconst out=[];\nconst newItems=[];\nconst decisions=[];\nfor (const item of $json.items) {\n  const key = String(item.id || item.url || item.title);\n  const normalized = {key, title:item.title||'', price:item.price??null, url:item.url||'', updated_at:item.updated_at||'', source:$json.source};\n  if (!store.seen[key]) { store.seen[key]=true; newItems.push(normalized); decisions.push({key, result:'NEW'}); }\n  else { decisions.push({key, result:'DUPLICATE'}); }\n  out.push(normalized);\n}\nconst trace = [...($json.trace||[]), {gate:'normalize', ok:true, note:`${out.length} items normalized, key=id`}, {gate:'dedup', ok:true, note: decisions.map(d=>`${d.key}:${d.result}`).join(', ')}];\nif (newItems.length>0) trace.push({gate:'alert', ok:true, note:`${newItems.length} new item(s) -> alert+log`}); else trace.push({gate:'alert', ok:true, note:'no new items -> no alert'});\nreturn [{json:{source:$json.source, total:out.length, new_count:newItems.length, new_items:newItems, summary:`${newItems.length} new / ${out.length} total`, trace}}];\n"
       },
       "id": "3",
       "name": "Dedup & Detect New",
@@ -67,7 +67,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ {ok:true, status:'new_items', source:$json.source, new_count:$json.new_count, new_items:$json.new_items, summary:$json.summary} }}",
+        "responseBody": "={{ {ok:true, status:'new_items', source:$json.source, new_count:$json.new_count, new_items:$json.new_items, summary:$json.summary, trace:$json.trace} }}",
         "options": {
           "responseCode": 200
         }
@@ -84,7 +84,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ {ok:true, status:'no_changes', source:$json.source, new_count:0, summary:$json.summary} }}",
+        "responseBody": "={{ {ok:true, status:'no_changes', source:$json.source, new_count:0, summary:$json.summary, trace:$json.trace} }}",
         "options": {
           "responseCode": 200
         }
