@@ -1,0 +1,217 @@
+{
+  "name": "Data Monitor & Daily Report",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Data Monitor & Daily Report (Production)\nConnect Google Sheets/Slack/Gmail credentials in n8n UI. Set MONITOR_SHEET_ID and MONITOR_SOURCE_URL.",
+        "height": 140,
+        "width": 460
+      },
+      "id": "s1",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -120,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.MONITOR_SOURCE_URL}}",
+        "options": {}
+      },
+      "id": "2",
+      "name": "Fetch Source (HTTP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = Array.isArray($json.items) ? $json.items : ($json.data || []);\nconst store=$getWorkflowStaticData('global'); store.seen=store.seen||{};\nconst newItems=[];\nfor (const item of items) {\n  const key = String(item.id || item.url || JSON.stringify(item).slice(0,100));\n  if (!store.seen[key]) { store.seen[key]=true; newItems.push({key,title:item.title||'',url:item.url||'',value:item.price??item.value??''}); }\n}\nreturn [{json:{total:items.length,new_count:newItems.length,new_items:newItems,summary:`${newItems.length} new / ${items.length} total`}}];\n"
+      },
+      "id": "3",
+      "name": "Dedup & Detect New",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.new_count}}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "Has New Items?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "#ops-alerts",
+        "text": "={{':mag: New items detected: ' + $json.summary}}",
+        "otherOptions": {}
+      },
+      "id": "5",
+      "name": "Alert (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1220,
+        220
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "__SET_IN_N8N__",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{$env.MONITOR_SHEET_ID}}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{new Date().toISOString()}}",
+            "summary": "={{$json.summary}}",
+            "new_count": "={{$json.new_count}}",
+            "total": "={{$json.total}}"
+          }
+        },
+        "options": {}
+      },
+      "id": "6",
+      "name": "Append Log (Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1460,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "__SET_IN_N8N__",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Source (HTTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Source (HTTP)": {
+      "main": [
+        [
+          {
+            "node": "Dedup & Detect New",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedup & Detect New": {
+      "main": [
+        [
+          {
+            "node": "Has New Items?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Items?": {
+      "main": [
+        [
+          {
+            "node": "Alert (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append Log (Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert (Slack)": {
+      "main": [
+        [
+          {
+            "node": "Append Log (Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "prod-1"
+}

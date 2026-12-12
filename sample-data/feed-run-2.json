@@ -1,0 +1,8 @@
+{
+  "source": "demo-feed",
+  "items": [
+    {"id":"A-100","title":"New lead: Dental clinic asks for CRM automation","price":500,"url":"https://example.com/a-100","updated_at":"2026-12-12T08:00:00Z"},
+    {"id":"A-101","title":"Ecommerce store needs order sync","price":300,"url":"https://example.com/a-101","updated_at":"2026-12-12T08:10:00Z"},
+    {"id":"A-102","title":"Real estate team wants WhatsApp follow-up","price":700,"url":"https://example.com/a-102","updated_at":"2026-12-12T09:00:00Z"}
+  ]
+}
