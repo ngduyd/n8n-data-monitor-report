@@ -21,6 +21,10 @@ This workflow:
 
 - Video (diagram + request/response cases): https://github.com/ngduyd/n8n-data-monitor-report/releases/download/demo-v1/wf3-demo-real.mp4
 
+## Demo
+
+![Demo](docs/demo.gif)
+
 ## Workflow diagram
 
 ![Workflow diagram](docs/workflow-diagram.png)
