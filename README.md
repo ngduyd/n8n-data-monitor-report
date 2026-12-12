@@ -17,6 +17,10 @@ This workflow:
 - logs items and produces a daily summary
 - captures failures in dead-letter + alert
 
+## Workflow diagram
+
+![Workflow diagram](docs/workflow-diagram.png)
+
 ## Workflow map
 
 ```text
