@@ -28,18 +28,23 @@ This workflow:
 ## Workflow map
 
 ```text
-Schedule Trigger / Webhook (demo)
+Schedule Trigger
   -> Fetch Source (HTTP Request)
-  -> Parse & Normalize (Code)
-  -> Dedup/State Check (Code, staticData/item_key)
-  -> IF has new items
-     yes -> Alert (Slack/Telegram) + Append Log (Sheets)
-     no  -> Log "no changes"
-  -> Build Summary (Code) -> Daily Report (Gmail/Slack)
+  -> Dedup & Detect New (Code, static data)
+  -> Has New Items? (IF, new_count > 0)
+     yes -> Alert (Slack) -> Append Log (Sheets)
+     no  -> Append Log (Sheets)
+  -> Build Summary (Code)
+  -> Should Send Report? (IF, send_report)
+     yes -> Send Daily Report (Slack)
 
 Error Handler (separate workflow)
   Error Trigger -> Format -> Dead_Letters sheet + Slack alert
 ```
+
+The demo workflow replaces Schedule/Fetch with a webhook and replaces the Slack/Sheets/report tail with webhook responses (`new_items` / `no_changes`).
+
+`Build Summary (Code)` keeps a per-day counter (`date`, `runs`, `new_total`) in workflow static data. On runs at or after `REPORT_HOUR` (default `18`, UTC) it sets `send_report` once for that UTC day; `Should Send Report?` then sends the daily report to `#ops-alerts`. The report is sent at most once per UTC day.
 
 ## Repo contents
 
@@ -72,6 +77,7 @@ Import `workflows/data-monitor-report.json`, connect credentials in n8n UI:
 Set env vars:
 - `MONITOR_SHEET_ID`
 - `MONITOR_SOURCE_URL` (optional, source endpoint)
+- `REPORT_HOUR` (optional, UTC hour of the daily report; default `18`)
 
 > No credentials stored in repo.
 

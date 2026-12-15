@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Data Monitor & Daily Report (Production)\nConnect Google Sheets/Slack/Gmail credentials in n8n UI. Set MONITOR_SHEET_ID and MONITOR_SOURCE_URL.",
+        "content": "## Data Monitor & Daily Report (Production)\nConnect Google Sheets/Slack credentials in n8n UI. Set MONITOR_SHEET_ID, MONITOR_SOURCE_URL, and REPORT_HOUR (default 18 UTC).",
         "height": 140,
         "width": 460
       },
@@ -66,19 +66,31 @@
     {
       "parameters": {
         "conditions": {
-          "number": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
             {
-              "value1": "={{$json.new_count}}",
-              "operation": "larger",
-              "value2": 0
+              "id": "c1",
+              "leftValue": "={{$json.new_count}}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
             }
-          ]
-        }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
       "id": "4",
       "name": "Has New Items?",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
+      "typeVersion": 2.4,
       "position": [
         980,
         300
@@ -141,6 +153,73 @@
         "googleSheetsOAuth2Api": {
           "id": "__SET_IN_N8N__",
           "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const store=$getWorkflowStaticData('global');\nconst now=new Date();\nconst today=now.toISOString().slice(0,10);\nlet daily=store.daily;\nif (!daily || daily.date!==today) { daily={date:today,runs:0,new_total:0,last_sent:null}; }\nconst new_count=$('Dedup & Detect New').first().json.new_count;\ndaily.runs+=1;\ndaily.new_total+=new_count;\nconst send_report=(now.getUTCHours() >= Number($env.REPORT_HOUR || 18)) && daily.last_sent!==today;\nif (send_report) daily.last_sent=today;\nstore.daily=daily;\nconst summary='Daily monitor ' + today + ': ' + daily.runs + ' run(s), ' + daily.new_total + ' new item(s) total';\nreturn [{json:{summary,daily,send_report}}];\n"
+      },
+      "id": "7",
+      "name": "Build Summary (Code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{$json.send_report}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8",
+      "name": "Should Send Report?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1940,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "#ops-alerts",
+        "text": "={{ ':bar_chart: Daily monitor report - ' + $json.summary }}",
+        "otherOptions": {}
+      },
+      "id": "9",
+      "name": "Send Daily Report (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2180,
+        220
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "__SET_IN_N8N__",
+          "name": "Slack account"
         }
       }
     }
@@ -206,6 +285,40 @@
             "index": 0
           }
         ]
+      ]
+    },
+    "Append Log (Sheets)": {
+      "main": [
+        [
+          {
+            "node": "Build Summary (Code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Summary (Code)": {
+      "main": [
+        [
+          {
+            "node": "Should Send Report?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Send Report?": {
+      "main": [
+        [
+          {
+            "node": "Send Daily Report (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },
